@@ -165,6 +165,23 @@ class _DakshIntelligenceDrawerState extends State<DakshIntelligenceDrawer> {
 
   Future<void> _openAssessmentScreen(String type) async {
     final candidateId = GlobalClass.selected_member;
+
+    if(_selectedCandidateUser!.isReportGenerated==false)
+      {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No scan found. Please complete the scan to view the report.',
+            ),
+          ),
+        );
+        return;
+      }
+
+
+
+
+
     if (DashboardReportStatusController.instance.state.value.waitingFor(candidateId)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Report is being generated. Please wait for the status to finish.')),
@@ -176,6 +193,7 @@ class _DakshIntelligenceDrawerState extends State<DakshIntelligenceDrawer> {
         const SnackBar(content: Text('Please select a candidate first.')));
       return;
     }
+
     showDialog<void>(
       context: context,
       barrierDismissible: false,

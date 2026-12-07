@@ -163,6 +163,8 @@ object ScanResultStore {
         put("fingerName", step.fingerName)
         put("fingerCount", step.fingerCount)
         put("pattern", r.predictedPattern)
+        put("patternCode", r.patternCode)
+        put("ridgeCount", r.ridgeCount)
         put("description", r.patternDescription)
         put("confidence", r.confidenceScore.toDouble())
         put(
@@ -337,6 +339,8 @@ object ScanResultStore {
                     originalBitmap = cropBitmap,
                     enhancedBitmap = enhancedBitmap,
                     predictedPattern = item.optString("pattern", "Loop"),
+                    patternCode = item.optString("patternCode", "W"),
+                    ridgeCount = item.optInt("ridgeCount", 14),
                     patternDescription = item.optString("description", "Analyzed"),
                     confidenceScore = item.optDouble("confidence", 0.95).toFloat(),
                     topPredictions = emptyList(),

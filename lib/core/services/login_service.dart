@@ -821,11 +821,7 @@ class LoginService {
         final saved = await DatabaseHelper.instance.getCandidateMembers();
         debugPrint('===== SQLITE SAVED START (${saved.length}) =====');
         for (final c in saved) {
-          debugPrint(
-            'SQLITE -> id: ${c.id}, '
-                'status: ${c.status}, '
-                'isReportGenerated: ${c.isReportGenerated}',
-          );
+          debugPrint('SQLITE -> id: ${c.id}, ''status: ${c.status}, ''isReportGenerated: ${c.isReportGenerated}',);
         }
         debugPrint('===== SQLITE SAVED END =====');
         // ---------------------------------------------------

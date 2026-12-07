@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:sms_autofill/sms_autofill.dart';
 import '../../../../core/services/sign_up_service.dart';
 
 class OtpDialog extends StatefulWidget {
@@ -24,7 +25,7 @@ class OtpDialog extends StatefulWidget {
   State<OtpDialog> createState() => _OtpDialogState();
 }
 
-class _OtpDialogState extends State<OtpDialog> {
+class _OtpDialogState extends State<OtpDialog> with CodeAutoFill {
   final List<TextEditingController> _pinControllers =
       List.generate(6, (_) => TextEditingController());
   final List<FocusNode> _pinFocusNodes = List.generate(6, (_) => FocusNode());
@@ -38,6 +39,35 @@ class _OtpDialogState extends State<OtpDialog> {
     super.initState();
     _startTimer();
     _autoFillReceivedOtp();
+    _initSmsListener();
+  }
+
+  void _initSmsListener() {
+    try {
+      listenForCode();
+    } catch (e) {
+      debugPrint("SmsAutoFill listenForCode error: $e");
+    }
+  }
+
+  @override
+  void codeUpdated() {
+    final receivedCode = code;
+    if (receivedCode != null && receivedCode.isNotEmpty) {
+      final regExp = RegExp(r'\b\d{6}\b');
+      final match = regExp.firstMatch(receivedCode);
+      if (match != null) {
+        final otp = match.group(0)!;
+        if (mounted && otp.length == 6) {
+          setState(() {
+            for (int i = 0; i < 6; i++) {
+              _pinControllers[i].text = otp[i];
+            }
+          });
+          _verifyOtp();
+        }
+      }
+    }
   }
 
   void _autoFillReceivedOtp() {
@@ -65,6 +95,7 @@ class _OtpDialogState extends State<OtpDialog> {
 
   @override
   void dispose() {
+    cancel(); // Cancel SMS Auto-Fill listener
     _timer?.cancel();
     for (var c in _pinControllers) {
       c.dispose();

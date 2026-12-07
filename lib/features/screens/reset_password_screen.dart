@@ -167,8 +167,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       return;
     }
 
-    debugPrint('[FORGOT_PASSWORD] 🚀 Calling verifyOtp API with token: $_tempToken, OTP: $otp');
-    setState(() => _isLoading = true);
+      setState(() => _isLoading = true);
 
     try {
       final res = await _apiService.verifyOtp(
@@ -178,8 +177,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         token: _tempToken!,
       );
 
-      debugPrint('[FORGOT_PASSWORD] 📥 Raw verifyOtp HTTP Status: ${res.statusCode}');
-      debugPrint('[FORGOT_PASSWORD] 📥 Raw verifyOtp Body: ${res.data}');
+
 
       final json = res.data is Map<String, dynamic>
           ? res.data as Map<String, dynamic>

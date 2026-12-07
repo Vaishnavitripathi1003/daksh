@@ -5054,6 +5054,7 @@ import '../../core/Global/global_class.dart';
 import '../../core/database/database_helper.dart';
 import '../../core/models/reportResponse.dart';
 import '../../core/models/user_profile.dart';
+import '../../core/native/biometric_scanner.dart';
 import '../../core/network/api_service.dart';
 import '../../core/services/ReportService.dart';
 import '../../core/storage/user_pref.dart';
@@ -5065,6 +5066,7 @@ import '../../data/models/personalityblenResponse.dart';
 import '../../data/models/sensesAnalysisResponse.dart';
 import '../../data/models/user_models.dart';
 import '../../shared/widgets/add_family_member_dialog.dart';
+import 'AtdWork/atdResultScreen.dart';
 import 'candidate_list_screen.dart';
 import 'dmit_protocol_intro_screen.dart';
 import 'widgets/brain_dominance_card.dart';
@@ -5520,6 +5522,12 @@ class HomeScreenState extends State<HomeScreen> {
     return c.isSubmitted == true && c.isReportGenerated == false /*_pollingIds.contains(c.id)*/;
 
   }
+
+
+  bool get _isAtdReportGenerated {
+    return _selectedCandidate?.isAtdReportGenerated == true;
+  }
+
 
   /// isReportGenerated true hone tak status API poll karta hai.
   /// True hote hi SQLite update -> candidates reload -> report cards load.
@@ -6032,6 +6040,70 @@ class HomeScreenState extends State<HomeScreen> {
                       CareerMatchCard(_careerMatch!.report!.career),
                       const SizedBox(height: 16),
                     ],
+
+
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFF00E5FF),
+                              Color(0xFF2563EB),
+                              Color(0xFF7C3AED),
+                            ],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.45),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton(
+                        /*  onPressed: (){
+
+                          },*/
+                          onPressed: _isAtdReportGenerated==true?_openReportPage:_openAtdScan,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.waving_hand_rounded,
+                                  color: Colors.white, size: 18),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _isAtdReportGenerated==true?'View ATD Report':"Scan Atd",
+                                    style: TextStyle(
+                                      fontSize: context.scaleFont(14),
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.arrow_forward_rounded,
+                                  color: Colors.white, size: 18),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   ]
 
                   else ...[
@@ -6062,6 +6134,67 @@ class HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+
+  Future<void> _openAtdScan() async {
+    final id = GlobalClass.selected_member;
+    if (id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a candidate first.')),
+      );
+      return;
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = UserPref(prefs).getToken() ?? '';
+      if (token.isEmpty) return;
+
+      final isSuccess = await BiometricScanner.startAtdScan(
+        token: token,
+        userDataId: id,
+      );
+      debugPrint('ATD Scan result: $isSuccess');
+
+      if (isSuccess == true) {
+        // 1) save in SQLite
+        await DatabaseHelper.instance.updateIsAtdScannedResultStatus(id, true);
+        if (!mounted) return;
+
+        // 2) update the local list so the button changes immediately
+        setState(() {
+          final i = _candidateMembers.indexWhere((c) => c.id == id);
+          if (i != -1) _candidateMembers[i].isAtdReportGenerated = true;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ ATD Palm Scan Completed Successfully!'),
+            backgroundColor: Color(0xFF22C55E),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error opening ATD scan: $e');
+    }
+  }
+  Future<void> _openReportPage() async {
+    final candidate = _selectedCandidate;
+    if (candidate == null) return;
+    if (!mounted) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ResultsScreen(
+
+          userDataId: candidate.id,
+
+        ),
+      ),
+    );
+  }
+
 
   Widget _buildReportLoadingCard(BuildContext context) {
     return Container(
@@ -6339,8 +6472,8 @@ class HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 2),
                 Text(
                   _isReportGenerated
-                      ? 'Full Spectrum Validated'
-                      : 'Scan Pending',
+                      ? 'Report generated'
+                      : _showReportLoading?'Report Loading':'Scan Pending',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -6879,6 +7012,73 @@ class HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 16),
 
+
+
+          //////todo Atd Work
+          /*SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF00E5FF),
+                    Color(0xFF2563EB),
+                    Color(0xFF7C3AED),
+                  ],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.45),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: ElevatedButton(
+                onPressed: (){
+
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.waving_hand_rounded,
+                        color: Colors.white, size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Start Atd Analysis(Scan Palm)',
+                          style: TextStyle(
+                            fontSize: context.scaleFont(14),
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_forward_rounded,
+                        color: Colors.white, size: 18),
+                  ],
+                ),
+              ),
+            ),
+          ),*/
+          ///todo Atd Work
+
+
           // Bottom Trust Badges
           const FittedBox(
             fit: BoxFit.scaleDown,
@@ -7024,10 +7224,7 @@ class HomeScreenState extends State<HomeScreen> {
     await _loadCareerMatch();
   }
 
-  /// Called by Dashboard when user returns to Home (e.g. from Profile).
-  /// Reloads only the candidate list from SQLite and keeps the selected member.
-  /// The report is refetched only if the selected member changed
-  /// (for example, the old one was deleted in Profile).
+
   Future<void> reloadCandidates() async {
     if (!mounted) return;
 

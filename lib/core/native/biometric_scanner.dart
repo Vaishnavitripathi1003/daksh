@@ -36,4 +36,24 @@ class BiometricScanner {
       return false;
     }
   }
+
+
+  static Future<bool> startAtdScan({
+    required String token,
+    required String userDataId,
+  }) async {
+    debugPrint("openAtdScanner called");
+    try {
+      final String? status = await _channel.invokeMethod('openAtdScanner', {
+        'userToken': token,
+        'userDataId': userDataId,
+      });
+      debugPrint("ATD Scanner status: ${status}");
+      return status == 'SUCCESS';
+    } on PlatformException catch (e) {
+      debugPrint("ATD Scanner Error: ${e.message}");
+      return false;
+    }
+  }
+
 }

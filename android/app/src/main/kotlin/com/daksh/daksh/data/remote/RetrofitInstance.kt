@@ -41,6 +41,41 @@ data class FingerPrintScan1Request(
     @SerializedName("isSubmitted") val isSubmitted: Boolean = false
 )
 
+
+// todo Atd Work start
+
+data class FingerPrintScanAtdRequest(
+    @SerializedName("fingerLeftIndex") val fingerLeftIndex: FingerDataY? = null,
+    @SerializedName("fingerLeftLittle") val fingerLeftLittle: FingerDataY? = null,
+    @SerializedName("fingerLeftMiddle") val fingerLeftMiddle: FingerDataY? = null,
+    @SerializedName("fingerLeftRing") val fingerLeftRing: FingerDataY? = null,
+    @SerializedName("fingerLeftThumb") val fingerLeftThumb: FingerDataY? = null,
+    @SerializedName("fingerRightIndex") val fingerRightIndex: FingerDataY? = null,
+    @SerializedName("fingerRightLittle") val fingerRightLittle: FingerDataY? = null,
+    @SerializedName("fingerRightMiddle") val fingerRightMiddle: FingerDataY? = null,
+    @SerializedName("fingerRightRing") val fingerRightRing: FingerDataY? = null,
+    @SerializedName("fingerRightThumb") val fingerRightThumb: FingerDataY? = null,
+    @SerializedName("isSubmitted") val isSubmitted: Boolean = false,
+    @SerializedName("atd_left_hand") val atd_left_hand: Double? = null,
+    @SerializedName("atd_right_hand") val atd_right_hand: Double? = null,
+    @SerializedName("atd_avg_hand") val atd_avg_hand: Double? = null,
+    @SerializedName("isAtdReportGenerated") val isAtdReportGenerated: Boolean? = null
+)
+
+
+//  todo Atd work end
+
+
+
+
+
+
+
+
+
+
+
+
 interface ApiService {
     @Multipart
     @PATCH("fingerprintscanImage")
@@ -66,6 +101,19 @@ interface ApiService {
         @Body fingerPrintScan1Request: FingerPrintScan1Request
     ): Response<FingerScanApiResponse>
 
+    //todo Atd scan  work start
+
+    @POST("fingerprintscan1")
+    suspend fun fingerPrintScanAtd(
+        @Header("Authorization") auth: String,
+        @Query("userData_id") userDataId: String,
+        @Body fingerPrintScan1Request: FingerPrintScanAtdRequest
+    ): Response<FingerScanApiResponse>
+    //todo Atd scan  work end
+
+
+
+
 ///todo new work raw image upload
 
     @Multipart
@@ -85,6 +133,16 @@ interface ApiService {
         @Part rightLittleOrg: MultipartBody.Part?
     ): Response<FingerScanApiResponse>
 
+     /////todo Atd Work start
+
+
+
+
+
+
+
+
+    ///todo Atd work end
 
 
 }

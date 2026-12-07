@@ -12,6 +12,7 @@ abstract class AppRoutes {
   static const String capture = '/capture';
   static const String cameraScan = '/camera-scan';
   static const String profile = '/profile';
+  static String getStarted = '/get-started';
   static const String settings = '/settings';
   static const String forgotPassword = '/forgot-password';
 }

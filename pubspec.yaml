@@ -2,13 +2,15 @@ name: daksh
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 2.1.15+225
+version: 2.1.18+228
 
 environment:
   sdk: ^3.13.4
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
@@ -37,6 +39,10 @@ dependencies:
   firebase_messaging: ^17.0.0
   # Local Notifications (for foreground popup banners)
   flutter_local_notifications: ^22.3.2
+  sms_autofill: ^2.4.0
+  open_filex: ^4.5.0
+
+
 
 dev_dependencies:
   flutter_test:
@@ -53,9 +59,12 @@ flutter_launcher_icons:
   adaptive_icon_foreground: "assets/images/dakshlogo.png"
 
 flutter:
+  generate: true
   uses-material-design: true
 
   assets:
     - assets/images/
     - assets/chatmodels/disc_model.tflite
     - assets/chatmodels/disc_model_data.json
+    - assets/disc/disc_knowledge.json
+    - assets/atdmodel/hand_landmarker.task

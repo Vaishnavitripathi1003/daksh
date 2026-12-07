@@ -15,7 +15,7 @@ plugins {
 android {
     namespace = "com.daksh.daksh"
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -26,14 +26,22 @@ android {
     defaultConfig {
         applicationId = "com.daksh.daksh"
         minSdk = 28
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
 
         // Hardcoded version (overrides pubspec.yaml). Bump versionCode on every upload.
-        versionCode = 226
-        versionName = "2.1.16"
+        versionCode = 228
+        versionName = "2.1.18"
+      /*  versionCode = 227
+        versionName = "2.1.1"*/
 
         ndk {
             abiFilters.addAll(setOf("arm64-v8a", "armeabi-v7a"))
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments("-DANDROID_STL=c++_shared", "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384", "-DCMAKE_EXE_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384")
+            }
         }
     }
 
@@ -53,16 +61,15 @@ android {
 
     packaging {
         jniLibs {
-            // Fixes 16 KB memory page size alignment for Android 15 / Play Store compatibility
-            useLegacyPackaging = true
-            keepDebugSymbols += "**/*.so"
+            // Uncompressed 16 KB page size alignment for Android 15 / Play Store compatibility in AGP 8.5+
+            useLegacyPackaging = false
         }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -99,6 +106,9 @@ dependencies {
 
     // Links your local ML Kit module to the app
     implementation(project(":ml"))
+
+    implementation("com.google.mediapipe:tasks-vision:0.10.26")
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
@@ -132,6 +142,26 @@ dependencies {
     implementation("androidx.camera:camera-video:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
     implementation("androidx.camera:camera-extensions:$cameraxVersion")
-    implementation("org.tensorflow:tensorflow-lite:2.14.0")
+   /* implementation("org.tensorflow:tensorflow-lite:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-gpu:2.16.1")
+    implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
+*/
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
+    implementation("com.google.ai.edge.litert:litert-gpu:1.4.0")
     implementation("org.tensorflow:tensorflow-lite-support:0.4.4")
 }
+
+/*configurations.all {
+    resolutionStrategy {
+        force("org.tensorflow:tensorflow-lite:2.16.1")
+        force("org.tensorflow:tensorflow-lite-gpu:2.16.1")
+        force("org.tensorflow:tensorflow-lite-api:2.16.1")
+        force("com.google.mediapipe:tasks-vision:0.10.20")
+    }*/
+configurations.all {
+    exclude(group = "org.tensorflow", module = "tensorflow-lite")
+    exclude(group = "org.tensorflow", module = "tensorflow-lite-api")
+    exclude(group = "org.tensorflow", module = "tensorflow-lite-gpu")
+    exclude(group = "org.tensorflow", module = "tensorflow-lite-gpu-api")
+}
+

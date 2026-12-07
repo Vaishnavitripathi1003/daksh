@@ -1,134 +1,140 @@
 import 'package:flutter/material.dart';
-import '../../../core/models/intelligence_models.dart';
-import '../ai_counselor_screen.dart';
-import '../chatWork/DiscChatPage.dart';
-import '../chatWork/disc_chat_screen.dart';
+
+import '../chatWork/disc_chat/disc_chat_screen.dart';
+
 
 class AskVayoFloatingWidget extends StatefulWidget {
-  String?primary;
-  String?secondary;
-   AskVayoFloatingWidget(String primary, String secondary, {super.key});
+  final String? primary;
+  final String? secondary;
+  const AskVayoFloatingWidget(this.primary, this.secondary, {super.key});
 
   @override
   State<AskVayoFloatingWidget> createState() => _AskVayoFloatingWidgetState();
 }
 
-class _AskVayoFloatingWidgetState extends State<AskVayoFloatingWidget> {
+class _AskVayoFloatingWidgetState extends State<AskVayoFloatingWidget>
+    with SingleTickerProviderStateMixin {
   final bool _isVisible = true;
+  late AnimationController _jumpController;
+  late Animation<double> _jumpAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _jumpController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+
+    _jumpAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _jumpController,
+        curve: Curves.easeInOut,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _jumpController.dispose();
+    super.dispose();
+  }
+
+  static String getProfileCode({
+    required String primary,
+    required String secondary,
+  }) {
+    const Map<String, String> discMapping = {
+      'dominant': 'D',
+      'dominance': 'D',
+      'influential': 'I',
+      'influence': 'I',
+      'steady': 'S',
+      'steadiness': 'S',
+      'compliant': 'C',
+      'compliance': 'C',
+      'd': 'D',
+      'i': 'I',
+      's': 'S',
+      'c': 'C',
+    };
+
+    String normalize(String value) {
+      return value.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    }
+
+    final String? primaryCode = discMapping[normalize(primary)];
+    final String? secondaryCode = discMapping[normalize(secondary)];
+
+    if (primaryCode == null || secondaryCode == null) {
+      throw ArgumentError('Invalid DISC styles: primary=$primary, secondary=$secondary',);
+    }
+
+    return '$primaryCode$secondaryCode';
+  }
+
 
   void _openCounselor(BuildContext context) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => DiscChatScreen(primary: widget.primary,secondary:widget.secondary)));
+    String? profileCode;
+    final p = widget.primary;
+    final s = widget.secondary;
+    if (p != null && p.isNotEmpty && s != null && s.isNotEmpty) {
+      try {
+        profileCode = getProfileCode(primary: p, secondary: s);
+      } catch (_) {
+        profileCode = null;
+      }
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DiscChatScreen(profileCode: profileCode),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     if (!_isVisible) return const SizedBox.shrink();
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _openCounselor(context),
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                Color(0xFF0284C7),
-                Color(0xFF2563EB),
-                Color(0xFF7C3AED),
+    final double screenHeight = MediaQuery.of(context).size.height;
+    final double jumpDistance = screenHeight * 0.125; // ~1/8 of screen height
+
+    return AnimatedBuilder(
+      animation: _jumpAnimation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, -_jumpAnimation.value * jumpDistance),
+          child: child,
+        );
+      },
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openCounselor(context),
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF090D16).withValues(alpha: 0.75),
+              border: Border.all(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.8),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 4),
+                ),
               ],
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
             ),
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.3),
-              width: 1.2,
+            child: CustomPaint(
+              painter: _VayoRobotAvatarPainter(),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.40),
-                blurRadius: 16,
-                spreadRadius: 1,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Robot Avatar Circle
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF090D16),
-                  shape: BoxShape.circle,
-                ),
-                child: CustomPaint(
-                  painter: _VayoRobotAvatarPainter(),
-                ),
-              ),
-
-              const SizedBox(width: 10),
-
-              // Text & Badge Column
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'vayo',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                          height: 1.1,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      // AI Chip
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF00E5FF),
-                          borderRadius: BorderRadius.circular(5),
-                        ),
-                        child: const Text(
-                          'AI',
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFF090D16),
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 1),
-                  const Text(
-                    'Online',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFFBAE6FD),
-                      height: 1.1,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(width: 6),
-            ],
           ),
         ),
       ),

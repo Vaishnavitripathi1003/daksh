@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/pages/capture_page.dart';
 import '../../features/auth/presentation/pages/choose_language_page.dart';
+import '../../features/auth/presentation/pages/get_started_page.dart';
 import '../../features/auth/presentation/pages/onboarding_page.dart';
 import '../../features/auth/presentation/pages/sign_in_page.dart';
 import '../../features/auth/presentation/pages/sign_up_page.dart';
@@ -49,6 +50,10 @@ class AppRouter {
       GoRoute(
         path: AppRoutes.signUp,
         builder: (context, state) => const SignUpPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.getStarted,
+        builder: (context, state) => const GetStartedPage(),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,

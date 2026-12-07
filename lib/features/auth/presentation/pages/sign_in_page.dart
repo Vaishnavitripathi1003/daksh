@@ -39,8 +39,8 @@ class _SignInPageState extends State<SignInPage> {
         setState(() => _isLoading = false);
 
         if (isSuccess) {
-          // Successful login -> Redirect to Home / Language Selection
-          context.go(AppRoutes.languageSelection);
+          // Successful login -> Redirect to Get Started / Terms Agreement
+          context.go(AppRoutes.getStarted);
         } else {
           // Show clear error SnackBar if credentials are wrong
           ScaffoldMessenger.of(context).showSnackBar(

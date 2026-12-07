@@ -774,7 +774,7 @@ fun BiometricScanHost(
     fun startSave() {
 
         if (savingText != null) return
-        savingText = "uploading fingerprints..."
+        savingText = "processing fingerprints..."
 
         Log.d("FP_PERF", "Finishing fingerprints..:")
         scope.launch {
@@ -827,7 +827,7 @@ fun BiometricScanHost(
                 val enhancementElapsed = SystemClock.elapsedRealtime() - totalStarted
                 Log.d("FP_PERF", "All 10 fingers ready in save flow: ${enhancementElapsed}ms")
 
-                savingText = "Uploading fingerprints..."
+                savingText = "processing fingerprints..."
                 val uploadStarted = SystemClock.elapsedRealtime()
                 val result = DirectFingerUploader.uploadAllFingerprints(
                     token = token,

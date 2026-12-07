@@ -16,6 +16,7 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import com.daksh.daksh.atd.AtdScanActivity
 
 class MainActivity : FlutterFragmentActivity() {
 
@@ -43,6 +44,14 @@ class MainActivity : FlutterFragmentActivity() {
             pendingScan?.success(status ?: json)
             pendingScan = null
         }
+
+    private val scanLauncher1 = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
+        val status = activityResult.data?.getStringExtra("STATUSATD") ?: activityResult.data?.getStringExtra("STATUSATD")
+        val finalResult = status ?: if (activityResult.resultCode == RESULT_OK) "SUCCESS" else "CANCELLED"
+        pendingScan?.success(finalResult)
+        pendingScan = null
+    }
+
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -174,6 +183,27 @@ class MainActivity : FlutterFragmentActivity() {
                         pendingScan = result
                         scanLauncher.launch(intent)
                     }
+
+
+
+                    "openAtdScanner" -> {
+                        if (pendingScan != null) {
+                            result.error("BUSY", "A scan is already in progress", null)
+                            return@setMethodCallHandler
+                        }
+                        val token = call.argument<String>("userToken") ?: ""
+                        val userDataId = call.argument<String>("userDataId") ?: ""
+
+                        val intent = Intent(this, AtdScanActivity::class.java).apply {
+                            putExtra("USER_TOKEN", token)
+                            putExtra("USER_DATA_ID", userDataId)
+                        }
+                        pendingScan = result
+                        scanLauncher1.launch(intent)
+                    }
+
+
+
                     else -> result.notImplemented()
                 }
             }

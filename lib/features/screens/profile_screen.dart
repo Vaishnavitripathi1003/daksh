@@ -804,7 +804,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 14),
 
                   // 5. Preferences & Support Card
-                  _buildPreferencesCard(context, isNarrow),
+                  //_buildPreferencesCard(context, isNarrow),
 
                   const SizedBox(height: 80), // Bottom navigation padding
                 ],

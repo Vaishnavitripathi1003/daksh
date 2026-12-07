@@ -19,9 +19,14 @@
 -keep class com.daksh.ml.** { *; }
 -dontwarn com.daksh.ml.**
 
-# TensorFlow Lite Models
+# TensorFlow Lite & MediaPipe Models
 -keep class org.tensorflow.lite.** { *; }
 -dontwarn org.tensorflow.lite.**
+-keep class com.google.mediapipe.** { *; }
+-keepclassmembers class com.google.mediapipe.** { *; }
+-dontwarn com.google.mediapipe.**
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**
 
 # Retrofit, Gson & OkHttp
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
@@ -39,3 +44,8 @@
 -dontwarn com.google.android.play.core.**
 -dontwarn io.flutter.embedding.engine.deferredcomponents.**
 -dontwarn io.flutter.embedding.android.FlutterPlayStoreSplitApplication
+
+# AutoValue annotation processor classes leaking into runtime classpath
+-dontwarn javax.lang.model.**
+-dontwarn autovalue.shaded.**
+-dontwarn com.google.auto.value.**

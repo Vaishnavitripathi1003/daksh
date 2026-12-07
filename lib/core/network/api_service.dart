@@ -61,6 +61,16 @@ class ApiService {
     );
   }
 
+
+
+
+
+
+
+
+
+
+
   /// 3. login / login vendor: GET("admin/login?mobile=...&password=...")
   Future<Response> login({
     required String mobile,
@@ -142,19 +152,7 @@ class ApiService {
     );
   }
 
-  /// 8. fingerprintscan: POST("admin/fingerprintscan?userData_id=...")
-  Future<Response> fingerprintScan({
-    required String auth,
-    required String userDataId,
-    required Map<String, dynamic> fingerData,
-  }) async {
-    return _dio.post(
-      'fingerprintscan',
-      data: fingerData,
-      queryParameters: {'userData_id': userDataId},
-      options: Options(headers: _buildAuthHeader(auth)),
-    );
-  }
+
 
   /// 9. fingerprintscan1: POST("admin/fingerprintscan1?userData_id=...")
   Future<Response> fingerPrintScan1({
@@ -501,7 +499,48 @@ class ApiService {
       options: Options(headers: _buildAuthHeader(auth)),
     );
   }
+
+
+  //todo AtdReport Work
+  Future<Response> findAtdReportByUserDataId({
+    required String auth,
+    required String userDataId,
+  }) async {
+    return _dio.get(
+      'findAtdReportByUserDataId',
+      queryParameters: {'userDataId': userDataId},
+      options: Options(headers: _buildAuthHeader(auth)),
+    );
+  }
+
+
+
+  Future<Response> fetchReportByID({
+    required String auth,
+    required String ReportId,
+  }) async {
+    return _dio.get(
+      'findReportById',
+      queryParameters: {
+        'reportId': /*ReportId*/"6b03f9ed9811f24a9c93472a",
+      },
+      options: Options(headers: _buildAuthHeader(auth)),
+    );
+  }
+
+
+
+
+
+
+
+
 }
+
+
+
+
+
 
 ///new one to take report
 /// 23. findReportByUserParam: GET("admin/findReportByUserParam?user_param=...&userDataId=...")

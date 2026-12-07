@@ -308,8 +308,9 @@ object FingerprintProcessor {
 
         val patternCode = analysisData?.pattern?.code ?: when {
             pattern.contains("WHORL", ignoreCase = true) || pattern.contains("SPIRAL", ignoreCase = true) -> "W"
-            pattern.contains("ULNAR", ignoreCase = true) -> "L"
             pattern.contains("RADIAL", ignoreCase = true) -> "R"
+            pattern.contains("ULNAR", ignoreCase = true) -> "L"
+            pattern.contains("DOUBLE LOOP", ignoreCase = true) || pattern.contains("COMPOSITE", ignoreCase = true) -> "W5"
             pattern.contains("LOOP", ignoreCase = true) -> "L"
             pattern.contains("ARCH", ignoreCase = true) -> "X1"
             else -> "W"
@@ -359,6 +360,7 @@ object FingerprintProcessor {
             topPredictions = classification?.top3Predictions ?: listOf(Pair(pattern, 0.96f)),
             clarityScore = clarityScore,
             ridgeCount = ridgeCount,
+            patternCode = patternCode,
             ridgeCountMeasured = true,
             patternIdentified = true,
             contrastBoost = contrastBoost,

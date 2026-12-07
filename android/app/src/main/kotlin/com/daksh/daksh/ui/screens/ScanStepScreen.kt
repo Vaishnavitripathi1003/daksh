@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.graphics.ImageDecoder
 import android.graphics.Bitmap
+import android.util.Log
 import android.graphics.Matrix
 import androidx.exifinterface.media.ExifInterface
 import androidx.compose.animation.AnimatedVisibility
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
@@ -86,7 +88,12 @@ import com.daksh.daksh.model.EnhancedImageResult
 import com.daksh.daksh.model.HandSide
 import com.daksh.daksh.model.ScanMode
 import com.daksh.daksh.model.ScanStep
+import com.daksh.ml.BlurDetector
+import com.daksh.ml.ThresholdDetector
 import com.daksh.daksh.processing.FingerprintProcessor
+import androidx.compose.runtime.mutableStateMapOf
+import com.daksh.daksh.GalleryFallbackDialog
+import com.daksh.daksh.ui.dialogs.QualityRejectedDialog
 import com.daksh.daksh.ui.camera.CameraPreview
 import com.daksh.daksh.ui.camera.ScanningOverlay
 import kotlinx.coroutines.Dispatchers
@@ -142,10 +149,101 @@ fun ScanStepScreen(
     var pendingResultForConfirmation by remember { mutableStateOf<EnhancedImageResult?>(null) }
     var pendingCrop by remember { mutableStateOf<PendingCrop?>(null) }
 
+    // Quality gate: every capture must pass BlurDetector AND ThresholdDetector before the
+    // Accept/Retake dialog (pendingCrop) is shown. A failed capture shows QualityRejectedDialog.
+    val blurDetector = remember { BlurDetector() }
+    val thresholdDetector = remember { ThresholdDetector() }
+    var qualityRejection by remember { mutableStateOf<QualityRejection?>(null) }
+
+    /**
+     * Call from a background thread. Returns the list of failure messages (empty = passed),
+     * or null if the check itself crashed (gate is skipped so the user is never blocked by a bug).
+     */
+    fun checkQuality(bitmap: Bitmap): List<String>? =
+        try {
+            val blur = blurDetector.detectBlur(bitmap)
+            val threshold = thresholdDetector.detectThreshold(bitmap)
+            Log.i(
+                "CAMERA_CLICK_QUALITY",
+                "📸 CAMERA CAPTURE EVALUATION [${step.fingerName}]:\n" +
+                        "  ├── 🔍 Blur Score: ${blur.score.toInt()}/100 (Variance: ${"%.2f".format(blur.rawVariance)}, Min: ${blurDetector.minBlurThresholdScore.toInt()}, Pass: ${blur.isPass})\n" +
+                        "  └── 📊 Threshold Score: ${threshold.score.toInt()}/100 (Otsu: ${threshold.optimalThreshold}, Contrast: ${"%.2f".format(threshold.contrastRatio * 100)}%, Density: ${"%.2f".format(threshold.ridgeDensityRatio * 100)}%, Min: ${thresholdDetector.minThresholdScore.toInt()}, Pass: ${threshold.isPass})"
+            )
+            buildList {
+                if (!blur.isPass) {
+                    add("Photo is too blurry (Blur Score: ${blur.score.toInt()}/100, Min: ${blurDetector.minBlurThresholdScore.toInt()})")
+                }
+                if (!threshold.isPass) {
+                    add("Low Threshold/Ridge Quality (Score: ${threshold.score.toInt()}/100, Min: ${thresholdDetector.minThresholdScore.toInt()})")
+                }
+            }
+        } catch (e: Throwable) {
+            Log.e("FP_QUALITY", "Quality check failed, skipping gate", e)
+            null
+        }
+
+    val attemptCountMap = remember { mutableStateMapOf<ScanStep, Int>() }
+
+    /** Call on the main thread: reject dialog if any check failed, otherwise Accept/Retake dialog. */
+    fun routeCapture(
+        capturedStep: ScanStep,
+        raw: Bitmap,
+        crop: Bitmap,
+        failures: List<String>?
+    ) {
+        isProcessing = false
+        if (!failures.isNullOrEmpty()) {
+            pendingCrop = null
+            val attempts = (attemptCountMap[capturedStep] ?: 0) + 1
+            attemptCountMap[capturedStep] = attempts
+            qualityRejection = QualityRejection(capturedStep, failures, attempts)
+        } else {
+            attemptCountMap[capturedStep] = 0
+            qualityRejection = null
+            pendingCrop = PendingCrop(capturedStep, raw, crop)
+        }
+    }
+
 
 
 
     ///todo for gallery
+    /* val galleryLauncher = rememberLauncherForActivityResult(
+         contract = ActivityResultContracts.GetContent()
+     ) { uri: Uri? ->
+         if (uri != null) {
+             showScanner = true
+             isProcessing = true
+             val capturedStep = step
+             val bgHandler = onImageCaptured
+             scope.launch(Dispatchers.IO) {
+                 val bitmap = loadBitmapFromUri(context, uri)
+                 if (bitmap != null) {
+                     if (bgHandler != null) {
+                         val crop = try {
+                             FingerprintProcessor.extractFingertipOnly(context, bitmap, capturedStep)
+                         } catch (e: Throwable) { null }
+                         val finalCrop = crop ?: bitmap
+                         val failures = checkQuality(bitmap)
+                         launch(Dispatchers.Main) {
+                             routeCapture(capturedStep, bitmap, finalCrop, failures)
+                         }
+                     } else {
+                         val result = FingerprintProcessor.processAndEnhanceImage(context, bitmap, capturedStep)
+                         launch(Dispatchers.Main) {
+                             isProcessing = false
+                             pendingResultForConfirmation = result
+                         }
+                     }
+                 } else {
+                     launch(Dispatchers.Main) {
+                         isProcessing = false
+                     }
+                 }
+             }
+         }
+     }*/
+
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -163,6 +261,8 @@ fun ScanStepScreen(
                         } catch (e: Throwable) { null }
                         launch(Dispatchers.Main) {
                             isProcessing = false
+                            attemptCountMap[capturedStep] = 0
+                            qualityRejection = null
                             pendingCrop = PendingCrop(capturedStep, bitmap, crop ?: bitmap)
                         }
                     } else {
@@ -188,8 +288,8 @@ fun ScanStepScreen(
     val code = mappingResult.first
     val brainMapping = mappingResult.second
 
-    LaunchedEffect(showScanner, isFocusCorrect, isAutoCaptureMode, isProcessing, captureTrigger, pendingResultForConfirmation, pendingCrop) {
-        if (showScanner && isAutoCaptureMode && isFocusCorrect && !isProcessing && !captureTrigger && pendingResultForConfirmation == null && pendingCrop == null) {
+    LaunchedEffect(showScanner, isFocusCorrect, isAutoCaptureMode, isProcessing, captureTrigger, pendingResultForConfirmation, pendingCrop, qualityRejection) {
+        if (showScanner && isAutoCaptureMode && isFocusCorrect && !isProcessing && !captureTrigger && pendingResultForConfirmation == null && pendingCrop == null && qualityRejection == null) {
             delay(400)
             captureTrigger = true
         }
@@ -211,6 +311,7 @@ fun ScanStepScreen(
         detectedFingertipOffset = null
         pendingResultForConfirmation = null
         pendingCrop = null
+        qualityRejection = null
     }
 
     Box(
@@ -694,9 +795,10 @@ fun ScanStepScreen(
                                         val crop = try {
                                             FingerprintProcessor.extractFingertipOnly(context, bitmap, capturedStep)
                                         } catch (e: Throwable) { null }
+                                        val finalCrop = crop ?: bitmap
+                                        val failures = checkQuality(finalCrop)
                                         launch(Dispatchers.Main) {
-                                            isProcessing = false
-                                            pendingCrop = PendingCrop(capturedStep, bitmap, crop ?: bitmap)
+                                            routeCapture(capturedStep, bitmap, finalCrop, failures)
                                         }
                                     }
                                     return@CameraPreview
@@ -774,7 +876,7 @@ fun ScanStepScreen(
 
                             Button(
                                 onClick = {
-                                    if (!isProcessing && pendingResultForConfirmation == null && pendingCrop == null) captureTrigger = true
+                                    if (!isProcessing && pendingResultForConfirmation == null && pendingCrop == null && qualityRejection == null) captureTrigger = true
                                 },
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(containerColor = IndigoAccent),
@@ -787,21 +889,54 @@ fun ScanStepScreen(
                             }
 
                             ///todo for gallery
-                            IconButton(
-                                onClick = {
-                                    galleryLauncher.launch("image/*")
-                                },
-                                modifier = Modifier
-                                    .background(Color.DarkGray.copy(alpha = 0.7f), CircleShape)
-                                    .size(46.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Image, "Gallery",
-                                    tint = NeonCyan, modifier = Modifier.size(22.dp)
-                                )
-                            }
+                            /* IconButton(
+                                 onClick = {
+                                     galleryLauncher.launch("image/*")
+                                 },
+                                 modifier = Modifier
+                                     .background(Color.DarkGray.copy(alpha = 0.7f), CircleShape)
+                                     .size(46.dp)
+                             ) {
+                                 Icon(
+                                     Icons.Default.Image, "Gallery",
+                                     tint = NeonCyan, modifier = Modifier.size(22.dp)
+                                 )
+                             }*/
+
+
+                             */
 
                             ///todo for gallery
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            )
+                            {
+                                IconButton(
+                                    onClick = {
+                                        galleryLauncher.launch("image/*")
+                                    },
+                                    modifier = Modifier
+                                        .background(
+                                            Color.DarkGray.copy(alpha = 0.7f),
+                                            CircleShape
+                                        )
+                                        .size(46.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.ArrowUpward,
+                                        contentDescription = "UPLOAD",
+                                        tint = NeonCyan,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+
+                                Text(
+                                    text = "UPLOAD",
+                                    color = NeonCyan,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
 
 
                         }
@@ -822,13 +957,36 @@ fun ScanStepScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = NeonCyan, strokeWidth = 4.dp)
                             Spacer(Modifier.height(16.dp))
-                        //    Text(if (onImageCaptured != null) "Extracting Fingertip..." else "Enhancing Fingertip Image...", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            //    Text(if (onImageCaptured != null) "Extracting Fingertip..." else "Enhancing Fingertip Image...", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(4.dp))
-                          //  Text("DAKSH AI Minutiae Ridge Thinning", color = Color.Gray, fontSize = 12.sp)
+                            //  Text("DAKSH AI Minutiae Ridge Thinning", color = Color.Gray, fontSize = 12.sp)
                         }
                     }
                 }
             }
+        }
+    }
+
+    val rejection = qualityRejection
+    if (rejection != null) {
+        if (rejection.attempts > 2) {
+            GalleryFallbackDialog(
+                stepName = rejection.step.fingerName,
+                attempts = rejection.attempts,
+                onPickGallery = {
+                    qualityRejection = null
+                    galleryLauncher.launch("image/*")
+                },
+                onRetryCamera = {
+                    qualityRejection = null
+                }
+            )
+        } else {
+            QualityRejectedDialog(
+                fingerName = rejection.step.fingerName,
+                reasons = rejection.reasons,
+                onRecapture = { qualityRejection = null }
+            )
         }
     }
 
@@ -872,14 +1030,14 @@ fun ScanStepScreen(
                             ),
                         contentScale = ContentScale.FillWidth
                     )
-                   /* Box(
-                        modifier = Modifier
-                            .size(180.dp, 210.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .border(2.dp, GreenSuccess, RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                      *//*  Image(
+                    /* Box(
+                         modifier = Modifier
+                             .size(180.dp, 210.dp)
+                             .clip(RoundedCornerShape(18.dp))
+                             .border(2.dp, GreenSuccess, RoundedCornerShape(18.dp)),
+                         contentAlignment = Alignment.Center
+                     ) {
+                       *//*  Image(
                             bitmap = cropToReview.crop.asImageBitmap(),
                             contentDescription = "Extracted fingertip",
                             modifier = Modifier.fillMaxWidth(),
@@ -916,21 +1074,21 @@ fun ScanStepScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF991B1B))
                         ) { Text("Retake", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 
-                       /* Button(
-                            onClick = {
-                                val accepted = cropToReview
-                                pendingCrop = null
-                                //closeScanner()
-                                onImageCaptured?.invoke(accepted.step, accepted.raw, accepted.crop)
-                            },
-                            modifier = Modifier.weight(1f).height(48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D))
-                        ) {
-                            Icon(Icons.Default.Check, "Accept", tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Accept", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        }*/
+                        /* Button(
+                             onClick = {
+                                 val accepted = cropToReview
+                                 pendingCrop = null
+                                 //closeScanner()
+                                 onImageCaptured?.invoke(accepted.step, accepted.raw, accepted.crop)
+                             },
+                             modifier = Modifier.weight(1f).height(48.dp),
+                             shape = RoundedCornerShape(14.dp),
+                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D))
+                         ) {
+                             Icon(Icons.Default.Check, "Accept", tint = Color.White, modifier = Modifier.size(18.dp))
+                             Spacer(Modifier.width(6.dp))
+                             Text("Accept", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                         }*/
                         // ✅ Keeps camera scanner open for Finger #2, #3, etc.
                         Button(
                             onClick = {
@@ -1102,6 +1260,8 @@ fun ScanStepScreen(
 
 
 private class PendingCrop(val step: ScanStep, val raw: Bitmap, val crop: Bitmap)
+
+private class QualityRejection(val step: ScanStep, val reasons: List<String>, val attempts: Int = 1)
 
 private fun getStepCodeAndMapping(step: ScanStep): Pair<String, String> {
     return when (step) {

@@ -691,6 +691,7 @@ import 'package:daksh/core/Global/global_class.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/api_constants.dart';
+import '../../core/services/app_version_checker.dart';
 import '../../core/services/firebase_notification_manager.dart';
 import '../../core/storage/user_pref.dart';
 import '../../core/theme/app_theme.dart';
@@ -718,6 +719,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _setupFirebaseNotifications();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppUpdateManager.checkForUpdates(context);
+    });
   }
 
   Future<void> _setupFirebaseNotifications() async {
